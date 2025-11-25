@@ -1,0 +1,14 @@
+﻿global using App.API.Exceptions;
+global using App.API.Extentions;
+global using App.API.Filter;
+global using App.Application.Extentions;
+global using App.Domain.Options;
+global using App.Persistence.Extentions;
+global using AppApis.Extensions;
+global using Microsoft.AspNetCore.Builder;
+global using Microsoft.Extensions.Configuration;
+global using Microsoft.Extensions.DependencyInjection;
+global using Microsoft.Extensions.Hosting;
+global using System;
+global using System.Linq;
+global using System.Threading.Tasks;
