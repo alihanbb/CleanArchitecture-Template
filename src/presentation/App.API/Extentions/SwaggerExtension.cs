@@ -20,7 +20,6 @@ namespace App.API.Extentions
             
             services.AddSwaggerGen(options =>
             {
-                // JWT Bearer Authentication
                 options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
                 {
                     Description = "JWT Authorization header using the Bearer scheme. Enter 'Bearer' [space] and then your token in the text input below. Example: 'Bearer eyJhbGc...'",
@@ -46,7 +45,6 @@ namespace App.API.Extentions
                     }
                 });
 
-                // XML Comments
                 var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
                 var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
                 if (File.Exists(xmlPath))
@@ -54,7 +52,6 @@ namespace App.API.Extentions
                     options.IncludeXmlComments(xmlPath);
                 }
 
-                // Operation filter to remove version parameter from Swagger UI
                 options.OperationFilter<RemoveVersionParameterFilter>();
                 options.DocumentFilter<ReplaceVersionWithExactValueInPathFilter>();
             });
@@ -70,7 +67,6 @@ namespace App.API.Extentions
             
             app.UseSwaggerUI(options =>
             {
-                // Build a swagger endpoint for each discovered API version
                 foreach (var description in provider.ApiVersionDescriptions)
                 {
                     options.SwaggerEndpoint(
@@ -83,23 +79,10 @@ namespace App.API.Extentions
                 options.DisplayRequestDuration();
             });
 
-            // Scalar UI - Modern alternative to SwaggerUI
-            app.MapScalarApiReference(options =>
-            {
-                options
-                    .WithTitle("Clean Architecture API")
-                    .WithTheme(ScalarTheme.Moon)
-                    .WithDefaultHttpClient(ScalarTarget.CSharp, ScalarClient.HttpClient)
-                    .WithPreferredScheme("Bearer");
-            });
-
             return app;
         }
     }
 
-    /// <summary>
-    /// Configures the Swagger generation options.
-    /// </summary>
     public class ConfigureSwaggerOptions : IConfigureOptions<SwaggerGenOptions>
     {
         private readonly IApiVersionDescriptionProvider _provider;
@@ -111,7 +94,6 @@ namespace App.API.Extentions
 
         public void Configure(SwaggerGenOptions options)
         {
-            // Add a swagger document for each discovered API version
             foreach (var description in _provider.ApiVersionDescriptions)
             {
                 options.SwaggerDoc(description.GroupName, CreateInfoForApiVersion(description));
@@ -146,9 +128,6 @@ namespace App.API.Extentions
         }
     }
 
-    /// <summary>
-    /// Remove version parameter from Swagger UI
-    /// </summary>
     public class RemoveVersionParameterFilter : IOperationFilter
     {
         public void Apply(OpenApiOperation operation, OperationFilterContext context)
@@ -163,9 +142,6 @@ namespace App.API.Extentions
         }
     }
 
-    /// <summary>
-    /// Replace version placeholder with actual version in path
-    /// </summary>
     public class ReplaceVersionWithExactValueInPathFilter : IDocumentFilter
     {
         public void Apply(OpenApiDocument swaggerDoc, DocumentFilterContext context)

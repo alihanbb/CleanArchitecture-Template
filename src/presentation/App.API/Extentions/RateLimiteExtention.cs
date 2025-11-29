@@ -86,10 +86,6 @@ public static class RateLimiteExtensions
         {
             context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
 
-            //Log.Warning("Rate limit exceeded! IP: {IP}, Path: {Path}",
-            //    context.HttpContext.Connection.RemoteIpAddress?.ToString(),
-            //    context.HttpContext.Request.Path);
-
             await context.HttpContext.Response.WriteAsJsonAsync(new
             {
                 error = "Too many requests. Please try again later.",

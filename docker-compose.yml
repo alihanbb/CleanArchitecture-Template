@@ -7,7 +7,7 @@ services:
       - SA_PASSWORD=${SQL_SERVER_SA_PASSWORD}
       - MSSQL_PID=${SQL_SERVER_PID:-Developer}
     ports:
-      - "${SQL_SERVER_PORT:-1433}:1433"
+      - "${SQL_SERVER_PORT:-1434}:1433"
     volumes:
       - sqlserver_data:/var/opt/mssql
     networks:
@@ -20,21 +20,60 @@ services:
       retries: 10
       start_period: 10s
 
-  redis:
+  redis-master:
     image: redis:7-alpine
-    container_name: redis
+    container_name: redis-master
+    command: >
+      redis-server --maxmemory ${REDIS_MAXMEMORY:-256mb} --maxmemory-policy allkeys-lru --save 60 1000 --appendonly yes
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${REDIS_MASTER_PORT:-6379}:6379"
     volumes:
-      - redis_data:/data
+      - redis_master_data:/data
     networks:
       - app_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ]
       interval: 10s
       timeout: 3s
       retries: 5
+
+  redis-slave:
+    image: redis:7-alpine
+    container_name: redis-slave
+    command: >
+      redis-server --slaveof redis-master 6379 --maxmemory ${REDIS_MAXMEMORY:-256mb} --maxmemory-policy allkeys-lru --save 60 1000 --appendonly yes
+    ports:
+      - "${REDIS_SLAVE_PORT:-6380}:6379"
+    volumes:
+      - redis_slave_data:/data
+    networks:
+      - app_network
+    depends_on:
+      redis-master:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  redis-sentinel:
+    image: redis:7-alpine
+    container_name: redis-sentinel
+    command: >
+      sh -c "echo 'port 26379' > /tmp/sentinel.conf && echo 'dir /tmp' >> /tmp/sentinel.conf && echo 'sentinel resolve-hostnames yes' >> /tmp/sentinel.conf && echo 'sentinel announce-hostnames yes' >> /tmp/sentinel.conf && echo 'sentinel monitor mymaster redis-master 6379 2' >> /tmp/sentinel.conf && echo 'sentinel down-after-milliseconds mymaster 5000' >> /tmp/sentinel.conf && echo 'sentinel parallel-syncs mymaster 1' >> /tmp/sentinel.conf && echo 'sentinel failover-timeout mymaster 10000' >> /tmp/sentinel.conf && redis-sentinel /tmp/sentinel.conf"
+    ports:
+      - "${REDIS_SENTINEL_PORT:-26379}:26379"
+    networks:
+      - app_network
+    depends_on:
+      redis-master:
+        condition: service_healthy
+      redis-slave:
+        condition: service_healthy
+    restart: unless-stopped
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
@@ -51,7 +90,7 @@ services:
       - app_network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      test: [ "CMD", "rabbitmq-diagnostics", "ping" ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -70,16 +109,36 @@ services:
     networks:
       - app_network
     restart: unless-stopped
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost/"]
-      interval: 10s
-      timeout: 3s
-      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: src/presentation/App.API/Dockerfile
+    container_name: cleanarch-api
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
+    ports:
+      - "${API_PORT:-5000}:8080"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis-master:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seq:
+        condition: service_started
+    networks:
+      - app_network
+    restart: unless-stopped
 
 volumes:
   sqlserver_data:
     driver: local
-  redis_data:
+  redis_master_data:
+    driver: local
+  redis_slave_data:
     driver: local
   rabbitmq_data:
     driver: local
@@ -89,4 +148,3 @@ volumes:
 networks:
   app_network:
     driver: bridge
-

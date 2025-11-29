@@ -8,7 +8,6 @@ namespace App.API.Extentions
     {
         public static IServiceCollection AddApiVersioningSetup(this IServiceCollection services)
         {
-            // API Versioning
             services.AddApiVersioning(options =>
             {
                 options.DefaultApiVersion = new ApiVersion(1, 0); 
@@ -21,7 +20,6 @@ namespace App.API.Extentions
                 );
             });
 
-            // Swagger/OpenAPI Explorer
             services.AddVersionedApiExplorer(options =>
             {
                 options.GroupNameFormat = "'v'V"; 

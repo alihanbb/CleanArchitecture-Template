@@ -21,7 +21,6 @@ namespace App.API.Exceptions
 
             var errorAsDto = ServiceResult.Fail(exception.Message, HttpStatusCode.InternalServerError);
 
-           // httpContext.Response.StatusCode = (int)errorAsDto.StatusCode;
             httpContext.Response.ContentType = "application/json";
             await httpContext.Response.WriteAsJsonAsync(errorAsDto, cancellationToken);
             return true;
